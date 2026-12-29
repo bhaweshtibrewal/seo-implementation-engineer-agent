@@ -1,0 +1,100 @@
+{
+  "site": {
+    "base_url": "https://www.example.com",
+    "lang": "en",
+    "private_paths": [
+      "/app/",
+      "/api/",
+      "/account/"
+    ]
+  },
+  "brand": {
+    "name": "Example",
+    "alternate_names": [
+      "Example Labs"
+    ],
+    "legal_name": "Example Labs Ltd",
+    "type": "Organization",
+    "description": "Example helps small teams publish product docs that search engines and AI assistants can read.",
+    "logo": "https://www.example.com/logo-512.png",
+    "founder": {
+      "name": "Sam Example",
+      "url": "https://sam.example.org",
+      "job_title": "Founder",
+      "same_as": [
+        "https://www.linkedin.com/in/sam-example"
+      ]
+    },
+    "founded": "2025-01-15",
+    "same_as": [
+      "https://www.linkedin.com/company/example",
+      "https://github.com/example"
+    ]
+  },
+  "home": {
+    "title": "Example: product docs that search and AI can read",
+    "description": "",
+    "og_image": "https://www.example.com/og.png"
+  },
+  "crawl": {
+    "training": "allow",
+    "content_signals": {
+      "search": "yes",
+      "ai-input": "yes",
+      "ai-train": "yes"
+    }
+  },
+  "pages": [
+    {
+      "path": "/",
+      "lastmod": "2026-01-10"
+    },
+    {
+      "path": "/about",
+      "lastmod": "2026-01-08"
+    },
+    {
+      "path": "/pricing",
+      "lastmod": "2026-01-05"
+    }
+  ],
+  "llms": {
+    "summary": "",
+    "about": "Example is for teams of two to twenty. It turns a folder of Markdown into a fast docs site.",
+    "groups": [
+      {
+        "heading": "Product",
+        "items": [
+          {
+            "label": "Product tour",
+            "href": "https://www.example.com/tour",
+            "why": "a short tour of the pipeline"
+          },
+          {
+            "label": "Pricing",
+            "href": "https://www.example.com/pricing",
+            "why": "monthly and yearly plans"
+          }
+        ]
+      },
+      {
+        "heading": "Company",
+        "items": [
+          {
+            "label": "Our story",
+            "href": "https://www.example.com/about",
+            "why": "who runs it and why"
+          }
+        ]
+      }
+    ]
+  },
+  "security": {
+    "contact": [
+      "https://www.example.com/security"
+    ],
+    "expires_days": 300,
+    "policy": "https://www.example.com/security"
+  },
+  "indexnow_key": ""
+}

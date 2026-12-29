@@ -1,0 +1,27 @@
+{
+  "description": "SEO Implementation Engineer Agent: an AI agent skill for Claude, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot. It makes a website readable by search engines and AI answer engines, then proves it. Free under Apache-2.0.",
+  "homepage": "https://github.com/bhaweshtibrewal/xtarvrse-skills",
+  "topics": [
+    "seo",
+    "technical-seo",
+    "aeo",
+    "llms-txt",
+    "robots-txt",
+    "sitemap",
+    "json-ld",
+    "indexnow",
+    "seo-implementation-engineer",
+    "agent-skills",
+    "claude-skills",
+    "claude-code-skill",
+    "agents-md",
+    "codex-skills",
+    "chatgpt-skills",
+    "gemini-skills",
+    "cursor-skills",
+    "copilot-skills",
+    "ai-agent-skills",
+    "xtarvrse"
+  ],
+  "social_preview": "assets/social-preview.png"
+}

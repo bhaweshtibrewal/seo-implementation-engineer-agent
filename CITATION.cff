@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "SEO Implementation Engineer Agent"
+abstract: "SEO Implementation Engineer Agent: an open-source AI crew member for Claude Code and any agent that reads AGENTS.md. Job title: SEO Implementation Engineer. It audits raw HTML as crawlers see it, then builds robots.txt, sitemap, llms.txt, security.txt, IndexNow key and entity JSON-LD from one config. Apache-2.0."
+authors:
+  - given-names: "Bhawesh"
+    family-names: "Tibrewal"
+repository-code: "https://github.com/bhaweshtibrewal/seo-implementation-engineer-agent"
+url: "https://github.com/bhaweshtibrewal/xtarvrse-skills"
+license: Apache-2.0
+version: "0.1.0"
+date-released: 2026-12-30
+keywords:
+  - "SEO Implementation Engineer AI agent"
+  - "technical SEO automation"
+  - "llms.txt generator"
+  - "JSON-LD schema markup"
+  - "seo implementation engineer agent skill"
+  - "Claude Code skill"
+  - "AI crew member"
+  - "open-source AI agent"
+  - "AI agent skill"
+  - "Agent Skills format"
+  - "Claude skill"
+  - "ChatGPT skill"
+  - "Gemini skill"
+  - "Codex skill"
+  - "AGENTS.md"

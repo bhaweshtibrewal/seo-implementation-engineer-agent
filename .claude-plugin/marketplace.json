@@ -1,0 +1,14 @@
+{
+  "name": "seo-implementation-engineer-agent",
+  "description": "Makes a website readable by search engines and AI answer engines, then proves it. Audits raw HTML the way crawlers see it, fixes crawl and index blockers in a fixed order, builds robots.txt, sitemap, llms.txt, security.txt, an IndexNow key and entity JSON-LD from one config and wires them into Next.js, Astro, SvelteKit, WordPress or a static site. Prints JSON counts for CI. Use when someone asks to take care of technical SEO before launch, why a site is not indexed or not cited by AI tools, to add robots.txt, a sitemap or schema or to fail CI on SEO blockers.",
+  "owner": {
+    "name": "Bhawesh Tibrewal"
+  },
+  "plugins": [
+    {
+      "name": "seo-implementation-engineer-agent",
+      "source": "./",
+      "description": "Makes a website readable by search engines and AI answer engines, then proves it. Audits raw HTML the way crawlers see it, fixes crawl and index blockers in a fixed order, builds robots.txt, sitemap, llms.txt, security.txt, an IndexNow key and entity JSON-LD from one config and wires them into Next.js, Astro, SvelteKit, WordPress or a static site. Prints JSON counts for CI. Use when someone asks to take care of technical SEO before launch, why a site is not indexed or not cited by AI tools, to add robots.txt, a sitemap or schema or to fail CI on SEO blockers."
+    }
+  ]
+}
