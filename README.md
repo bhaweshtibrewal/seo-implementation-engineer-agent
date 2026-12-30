@@ -261,4 +261,4 @@ Apache License 2.0. See `LICENSE` and `NOTICE`.
 
 SEO Implementation Engineer Agent, Copyright 2026 Bhawesh Tibrewal.
 
-> **Part of Xtarvrse Skills: https://github.com/bhaweshtibrewal/xtarvrse-skills**
+> **See all 114 AI agents in Bhawesh Tibrewal's AI Crew:** [the crew hub](https://github.com/bhaweshtibrewal/xtarvrse-skills) · [the website with every agent](https://bhaweshtibrewal.github.io/xtarvrse-skills/)
