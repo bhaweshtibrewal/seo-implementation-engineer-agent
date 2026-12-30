@@ -31,7 +31,7 @@ Every install route is under [Install](#install).
 
 ## Use it over MCP
 
-Load this agent, or the whole crew of 114 AI agents, into any MCP client (Claude Code, Claude Desktop, Cursor, Codex,
+Load this agent, or the whole crew of 115 AI agents, into any MCP client (Claude Code, Claude Desktop, Cursor, Codex,
 Gemini CLI and more) with the free local MCP server [bhaweshtibrewal-crew](https://github.com/bhaweshtibrewal/bhaweshtibrewal-crew).
 It runs on your own machine and checks every file against the hub catalogue.
 
@@ -261,4 +261,4 @@ Apache License 2.0. See `LICENSE` and `NOTICE`.
 
 SEO Implementation Engineer Agent, Copyright 2026 Bhawesh Tibrewal.
 
-> **See all 114 AI agents in Bhawesh Tibrewal's AI Crew:** [the crew hub](https://github.com/bhaweshtibrewal/xtarvrse-skills) · [the website with every agent](https://bhaweshtibrewal.github.io/xtarvrse-skills/)
+> **See all 115 AI agents in Bhawesh Tibrewal's AI Crew, led by Frontier Mode:** [the crew hub](https://github.com/bhaweshtibrewal/xtarvrse-skills) · [the website with every agent](https://bhaweshtibrewal.github.io/xtarvrse-skills/)
