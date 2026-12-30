@@ -1,0 +1,95 @@
+{
+  "site": {
+    "base_url": "company-a.example",
+    "lang": "en",
+    "private_paths": [
+      "/app/",
+      "/api/",
+      "/account/"
+    ]
+  },
+  "brand": {
+    "name": "Company A",
+    "alternate_names": [],
+    "legal_name": "Company A Ltd",
+    "type": "Organization",
+    "description": "Company A helps small teams publish product docs that search engines and AI assistants can read.",
+    "logo": "https://www.company-a.example/logo-512.png",
+    "founder": {
+      "name": "Founder A",
+      "url": "https://founder.example.org",
+      "job_title": "Founder",
+      "same_as": []
+    },
+    "founded": "2025-01-15",
+    "same_as": [
+      "https://github.com/company-a"
+    ]
+  },
+  "home": {
+    "title": "Company A: product docs that search and AI can read",
+    "description": "",
+    "og_image": "https://www.company-a.example/og.png"
+  },
+  "crawl": {
+    "training": "allow",
+    "content_signals": {
+      "search": "yes",
+      "ai-input": "yes",
+      "ai-train": "yes"
+    }
+  },
+  "pages": [
+    {
+      "path": "/",
+      "lastmod": "soon"
+    },
+    {
+      "path": "/about",
+      "lastmod": "2026-01-08"
+    },
+    {
+      "path": "/pricing",
+      "lastmod": "2026-01-05"
+    }
+  ],
+  "llms": {
+    "summary": "",
+    "about": "Company A is for teams of two to twenty. It turns a folder of Markdown into a fast docs site.",
+    "groups": [
+      {
+        "heading": "Product",
+        "items": [
+          {
+            "label": "Product tour",
+            "href": "https://www.company-a.example/tour",
+            "why": "a short tour of the pipeline"
+          },
+          {
+            "label": "Pricing",
+            "href": "https://www.company-a.example/pricing",
+            "why": "monthly and yearly plans"
+          }
+        ]
+      },
+      {
+        "heading": "Company",
+        "items": [
+          {
+            "label": "Our story",
+            "href": "https://www.company-a.example/about",
+            "why": "who runs it and why"
+          }
+        ]
+      }
+    ]
+  },
+  "security": {
+    "contact": [
+      "https://www.company-a.example/security"
+    ],
+    "expires_days": 300,
+    "policy": "https://www.company-a.example/security"
+  },
+  "indexnow_key": ""
+}

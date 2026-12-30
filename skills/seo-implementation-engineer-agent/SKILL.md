@@ -1,13 +1,13 @@
 ---
 name: seo-implementation-engineer-agent
 description: >-
-  Makes a website readable by search engines and AI answer engines, then proves it. Audits raw HTML the way crawlers see it, fixes crawl and index blockers in a fixed order, builds robots.txt, sitemap, llms.txt, security.txt, an IndexNow key and entity JSON-LD from one config and wires them into Next.js, Astro, SvelteKit, WordPress or a static site. Prints JSON counts for CI. Use when someone asks to take care of technical SEO before launch, why a site is not indexed or not cited by AI tools, to add robots.txt, a sitemap or schema or to fail CI on SEO blockers.
+  Use when a site must be found by search engines and AI assistants: take care of SEO before launch, work out why the site does not show on Google or in ChatGPT answers, add robots.txt, a sitemap, llms.txt and schema to a repo, audit a live address the way a crawler sees it, find out why only one page is indexed or fail CI when the live site has SEO blockers. Builds every file from one config, checks it and lists the steps only you can click, such as Search Console. Not for writing answer blocks and page content (use ai-search-strategist-agent) or the monthly ranking routine (use seo-specialist-agent).
 license: Apache-2.0
 metadata:
   source: "https://github.com/bhaweshtibrewal/seo-implementation-engineer-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # SEO Implementation Engineer Agent
@@ -179,8 +179,8 @@ paths or secrets.
 - If the `bhaweshtibrewal-crew` MCP server is connected: call `suggest_improvement` with agent `seo-implementation-engineer-agent` and the
   text. It shows what will be sent. Call it again with `confirm: true` only after the user's yes. If it says
   suggestions are not open yet, use the GitHub route it shows.
-- GitHub route: the user forks https://github.com/bhaweshtibrewal/seo-implementation-engineer-agent and opens a pull request that adds the
-  text to `skills/seo-implementation-engineer-agent/references/crew-learnings.md`. Never change SKILL.md in a suggestion.
+- GitHub route: the user forks https://github.com/bhaweshtibrewal/ai-agents and opens a pull request that adds the text to
+  `learnings/seo-implementation-engineer-agent.md` (create the file if it is not there). Never change SKILL.md in a suggestion.
 - The maker reviews every suggestion before anything changes. What is sent and kept:
   https://bhaweshtibrewal.com/ai-agents/privacy/
 
