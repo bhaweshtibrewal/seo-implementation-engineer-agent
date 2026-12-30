@@ -40,7 +40,7 @@ FAIL 3  WARN 2  PASS 21  NOTE 4
 FAIL 0  WARN 1  PASS 27  NOTE 4
 ```
 
-The remaining WARN (one blog post without a description) goes to the content owner with the page URL.
+Two more checks run once the sitemap answers. The remaining WARN (one blog post without a description) goes to the content owner with the page URL.
 
 ## 6. Hand-back
 
