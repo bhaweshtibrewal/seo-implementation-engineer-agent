@@ -2,6 +2,10 @@
 
 All notable changes to SEO Implementation Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.1
+
+- The README, `SKILL.md` and `AGENTS.md` point to the whole AI crew without a number, so they stay true when an agent joins.
+
 ## v0.4.0
 
 - The worked example is corrected: what it says now follows from its own numbers and sources.
