@@ -51,8 +51,9 @@ def problems_in(cfg: dict) -> list[str]:
     for p in site.get("private_paths", []):
         if not p.startswith("/"):
             out.append(f"site.private_paths entry {p!r} must start with /")
-        if p.strip() == "/":
-            out.append("site.private_paths must not contain / (that hides the whole site)")
+        if re.fullmatch(r"/\**\$?", p.strip()):
+            out.append(f"site.private_paths must not contain {p.strip()} (that hides the whole site)" if p.strip() != "/$"
+                       else "site.private_paths must not contain /$ (that hides the homepage)")
     pages = cfg.get("pages", [])
     if not pages:
         out.append("pages needs at least the homepage")
@@ -60,7 +61,9 @@ def problems_in(cfg: dict) -> list[str]:
         if not str(pg.get("path", "")).startswith("/"):
             out.append(f"pages[{i}].path must start with /")
         try:
-            dt.date.fromisoformat(str(pg.get("lastmod", "")))
+            day = str(pg.get("lastmod", ""))
+            if dt.date.fromisoformat(day).isoformat() != day:
+                raise ValueError(day)
         except ValueError:
             out.append(f"pages[{i}].lastmod must be a real YYYY-MM-DD date")
     for url in brand.get("same_as", []):
@@ -72,7 +75,16 @@ def problems_in(cfg: dict) -> list[str]:
     for c in cfg.get("security", {}).get("contact", []):
         if not re.match(r"^(https://|mailto:)", c):
             out.append(f"security.contact entry {c!r} must start with https:// or mailto:")
-    if PLACEHOLDER.search(json.dumps(cfg)):
+    training = cfg.get("crawl", {}).get("training", "allow")
+    if training not in ("allow", "disallow"):
+        out.append(f"crawl.training must be allow or disallow, not {training!r}")
+    for i, group in enumerate(cfg.get("llms", {}).get("groups", [])):
+        if not group.get("heading"):
+            out.append(f"llms.groups[{i}] needs a heading")
+        for j, item in enumerate(group.get("items", [])):
+            if not item.get("label") or not item.get("href"):
+                out.append(f"llms.groups[{i}].items[{j}] needs a label and an href")
+    if PLACEHOLDER.search(re.sub(r"\\[nrt]", " ", json.dumps(cfg))):
         out.append("the config still holds placeholder text (TODO, CHANGE-ME, lorem ipsum)")
     return out
 

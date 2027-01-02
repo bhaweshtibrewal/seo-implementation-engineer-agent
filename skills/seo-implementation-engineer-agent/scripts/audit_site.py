@@ -23,6 +23,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from html.parser import HTMLParser
 from xml.etree import ElementTree
 
@@ -44,6 +45,7 @@ BOT_JOBS = {
 ROBOTS_CAP = 500_000      # bytes read from robots.txt
 PAGE_CAP = 3_000_000      # bytes read from an HTML page or a small file
 SITEMAP_CAP = 10_000_000  # bytes read from a sitemap
+INDEX_CAP = 10            # sitemaps read from a sitemap index
 ERROR_BODY_CAP = 200_000
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -100,7 +102,27 @@ def build_opener(allowed: str) -> urllib.request.OpenerDirector:
 
 def _read_capped(fp, cap: int) -> tuple[bytes, bool]:
     raw = fp.read(cap + 1)
-    return raw[:cap], len(raw) > cap
+    text, more = unpack(raw[:cap], cap)
+    return text, more or len(raw) > cap
+
+
+def unpack(raw: bytes, cap: int) -> tuple[bytes, bool]:
+    """The content of a gzip file such as sitemap.xml.gz, never more than cap bytes. Anything else comes back as it is."""
+    if raw[:2] != b"\x1f\x8b":
+        return raw, False
+    try:
+        text = zlib.decompressobj(31).decompress(raw, cap + 1)
+    except zlib.error:
+        return raw, False
+    return text[:cap], len(text) > cap
+
+
+def _headers(headers) -> dict:
+    """Header names in lower case. A header that was sent twice keeps both values."""
+    out = {}
+    for k, v in headers.items():
+        out[k.lower()] = out[k.lower()] + ", " + v if k.lower() in out else v
+    return out
 
 
 def http_get(url: str, allowed: str, timeout: float = 15.0, cap: int = PAGE_CAP) -> dict:
@@ -112,11 +134,11 @@ def http_get(url: str, allowed: str, timeout: float = 15.0, cap: int = PAGE_CAP)
     try:
         with build_opener(allowed).open(req, timeout=timeout) as res:
             raw, cut = _read_capped(res, cap)
-            return {"status": res.status, "headers": {k.lower(): v for k, v in res.headers.items()},
+            return {"status": res.status, "headers": _headers(res.headers),
                     "body": raw.decode("utf-8", "replace"), "final": res.geturl(), "error": "", "truncated": cut}
     except urllib.error.HTTPError as err:
         body = _read_capped(err, min(cap, ERROR_BODY_CAP))[0].decode("utf-8", "replace") if err.fp else ""
-        return {"status": err.code, "headers": {k.lower(): v for k, v in (err.headers or {}).items()},
+        return {"status": err.code, "headers": _headers(err.headers or {}),
                 "body": body, "final": url, "error": f"HTTP {err.code}", "truncated": False}
     except Exception as err:  # DNS, TLS, timeout, refused redirect
         reason = getattr(err, "reason", None)
@@ -134,6 +156,16 @@ def is_challenge(page: dict) -> bool:
 
 # ---------- parsers ----------
 
+# A word in any script. Chinese and Japanese have no spaces: two characters count as one word. The second part has the vowel signs of Indian scripts.
+WORD = re.compile("[\u3040-\u30ff\u3400-\u9fff]{1,2}|[^\\W_][\\w\u0300-\u036f\u0900-\u0dff'-]*")
+
+
+def says_noindex(value: str) -> bool:
+    """noindex or none (the same as noindex, nofollow), also after the name of a bot as in "googlebot: none"."""
+    parts = [p.strip() for p in value.lower().split(",")]
+    return "noindex" in value.lower() or any(p.split(":")[-1].strip() == "none" and not p.startswith("max-") for p in parts)
+
+
 class PageScan(HTMLParser):
     """Collects head tags, heading counts, JSON-LD blocks and visible words from raw HTML."""
 
@@ -143,6 +175,7 @@ class PageScan(HTMLParser):
         self.lang = ""
         self.title, self.title_in_head = "", True
         self.meta = {}           # name or property -> (content, in_head)
+        self.robots = []         # every robots, googlebot and bingbot meta: the strictest one counts
         self.canonical = None    # (href, in_head)
         self.h1 = []
         self.jsonld = []
@@ -158,6 +191,8 @@ class PageScan(HTMLParser):
             self.where = "body"
         elif tag == "meta":
             key = (a.get("name") or a.get("property") or "").lower()
+            if key in ("robots", "googlebot", "bingbot"):
+                self.robots.append(a.get("content", ""))
             if key and key not in self.meta:
                 self.meta[key] = (a.get("content", ""), self.where == "head")
         elif tag == "link" and "canonical" in a.get("rel", "").lower().split() and self.canonical is None:
@@ -186,7 +221,7 @@ class PageScan(HTMLParser):
             if self._stack[-1][0] in ("script", "style", "noscript", "title"):
                 return
         if self.where == "body":
-            self.words += len(re.findall(r"[A-Za-z0-9][\w'-]*", data))
+            self.words += len(WORD.findall(data))
 
 
 def scan_html(html: str) -> PageScan:
@@ -226,7 +261,7 @@ def jsonld_types(blocks: list[str], dropped: list | None = None) -> tuple[set, l
     for i, block in enumerate(blocks, 1):
         try:
             walk(json.loads(block))
-        except ValueError as err:
+        except (ValueError, RecursionError) as err:
             errors.append(f"block {i}: {err}")
     return found, errors
 
@@ -234,7 +269,7 @@ def jsonld_types(blocks: list[str], dropped: list | None = None) -> tuple[set, l
 def parse_robots(text: str) -> list[dict]:
     """Split robots.txt into groups: {'agents': [...], 'rules': [(allow_bool, pattern)]}."""
     groups, current, last_was_agent = [], None, False
-    for line in text.splitlines():
+    for line in text.lstrip("\ufeff").splitlines():
         line = line.split("#", 1)[0].strip()
         if ":" not in line:
             continue
@@ -247,16 +282,17 @@ def parse_robots(text: str) -> list[dict]:
             current["agents"].append(value.lower())
             last_was_agent = True
             continue
-        last_was_agent = False
-        if current is not None and field in ("allow", "disallow") and value:
-            current["rules"].append((field == "allow", value))
+        if field in ("allow", "disallow"):  # other lines, such as Sitemap, do not end the list of names
+            last_was_agent = False
+            if current is not None and value:
+                current["rules"].append((field == "allow", value))
     return groups
 
 
 def robots_sitemaps(text: str) -> list[str]:
     """Sitemap lines from robots.txt, read line by line (no regex over the whole file)."""
     found = []
-    for line in text.splitlines():
+    for line in text.lstrip("\ufeff").splitlines():
         field, sep, value = line.partition(":")
         if sep and field.strip().lower() == "sitemap":
             parts = value.split()
@@ -298,12 +334,12 @@ def parse_sitemap(xml_text: str) -> dict:
     except ElementTree.ParseError as err:
         raise ValueError(f"sitemap is not valid XML: {err}") from err
     tag = root.tag.split("}")[-1]
+    own = root.tag[:-len(tag)]  # the sitemap's own names only: <image:loc> is the address of a picture
     locs, mods = [], []
     for el in root.iter():
-        name = el.tag.split("}")[-1]
-        if name == "loc" and el.text:
+        if el.tag == own + "loc" and el.text:
             locs.append(el.text.strip())
-        elif name == "lastmod" and el.text:
+        elif el.tag == own + "lastmod" and el.text:
             mods.append(el.text.strip()[:10])
     return {"kind": "index" if tag == "sitemapindex" else "urlset", "locs": locs, "lastmods": mods}
 
@@ -355,8 +391,7 @@ def judge_page(out: Findings, area: str, url: str, html: str, home: bool) -> Pag
         out.put(area, "FAIL", f"{url}: canonical sits in <body>")
     elif not home and urllib.parse.urlparse(p.canonical[0]).path in ("", "/"):
         out.put(area, "FAIL", f"{url}: canonical points at the homepage", "a shared layout is setting it; each page needs its own")
-    robots_meta = p.meta.get("robots", ("", True))[0].lower()
-    if "noindex" in robots_meta:
+    if any(says_noindex(v) for v in p.robots):
         out.put(area, "FAIL", f"{url}: meta robots noindex")
     if len(p.h1) != 1:
         out.put(area, "WARN", f"{url}: {len(p.h1)} H1 headings in raw HTML", "use exactly one")
@@ -397,7 +432,7 @@ def judge_robots(out: Findings, text: str) -> list[dict]:
             else:
                 level = "FAIL" if job in ("search", "ai-search") else ("WARN" if job == "user-fetch" else "NOTE")
                 out.put("robots", level, f"{bot} ({job}) is blocked from /", rule)
-    if "sitemap:" not in text.lower():
+    if not robots_sitemaps(text):
         out.put("robots", "WARN", "no Sitemap line", "add one absolute Sitemap URL")
     return groups
 
@@ -412,10 +447,47 @@ def judge_sitemap(out: Findings, sm: dict, origin: str) -> None:
     if sm["kind"] == "urlset" and off:
         out.put("sitemap", "FAIL", f"{len(off)} URLs are not on {origin} (skipped, not fetched)",
                 ", ".join(clean(u, 120) for u in off[:4]))
+    if sm["kind"] == "index" and off:
+        out.put("sitemap", "WARN", f"{len(off)} sitemaps of the index are not on {origin} (skipped, not fetched)",
+                ", ".join(clean(u, 120) for u in off[:4]))
     if sm["kind"] == "urlset" and not sm["lastmods"]:
         out.put("sitemap", "WARN", "no lastmod dates", "use each page's real last change date")
     elif len(set(sm["lastmods"])) == 1 and len(sm["lastmods"]) > 3:
         out.put("sitemap", "WARN", "all lastmod dates are identical", "looks like build time, not content changes")
+
+
+def read_index(out: Findings, sm: dict, prod: str, base: str, pages: int, pause: float) -> dict:
+    """The sitemaps named in a sitemap index as one, read until there are enough pages to sample, INDEX_CAP files at most."""
+    got = {"kind": "urlset", "locs": [], "lastmods": []}
+    inner = lambda: [u for u in got["locs"] if same_origin(u, prod) and urllib.parse.urlsplit(u).path not in ("", "/")]
+    children = [u for u in sm["locs"] if same_origin(u, prod)]
+    for child in children[:INDEX_CAP]:
+        if len(inner()) >= pages:
+            break
+        time.sleep(pause)
+        pg = http_get(rebase(child, prod, base), base, cap=SITEMAP_CAP)
+        if pg["status"] != 200:
+            out.put("sitemap", "FAIL", f"{child}: status {pg['status'] or pg['error']}", "the sitemap index names it")
+            continue
+        try:
+            part = parse_sitemap(pg["body"])
+        except ValueError as err:
+            out.put("sitemap", "FAIL", f"{child}: {err}")
+            continue
+        if part["kind"] == "urlset":
+            got["locs"] += part["locs"]
+            got["lastmods"] += part["lastmods"]
+    if len(children) > INDEX_CAP and len(inner()) < pages:
+        out.put("sitemap", "NOTE", f"only the first {INDEX_CAP} of {len(children)} sitemaps in the index were read")
+    return got
+
+
+def judge_answer(out: Findings, area: str, url: str, page: dict) -> None:
+    """What the answer itself says, next to its HTML."""
+    if says_noindex(page["headers"].get("x-robots-tag", "")):
+        out.put(area, "FAIL", "X-Robots-Tag header says noindex" if area == "home" else f"{url}: X-Robots-Tag header says noindex")
+    if page["truncated"]:
+        out.put(area, "WARN", f"{url}: over {PAGE_CAP} bytes", "only the first part was read")
 
 
 def run(base: str, origin: str | None, pages: int, pause: float) -> Findings:
@@ -435,8 +507,7 @@ def run(base: str, origin: str | None, pages: int, pause: float) -> Findings:
     elif home["status"] != 200:
         out.put("home", "FAIL", f"homepage status {home['status']}")
     else:
-        if "noindex" in home["headers"].get("x-robots-tag", "").lower():
-            out.put("home", "FAIL", "X-Robots-Tag header says noindex")
+        judge_answer(out, "home", base + "/", home)
         judge_page(out, "home", base + "/", home["body"], home=True)
     rb = http_get(base + "/robots.txt", base, cap=ROBOTS_CAP)
     sitemaps = []
@@ -464,6 +535,10 @@ def run(base: str, origin: str | None, pages: int, pause: float) -> Findings:
         try:
             sm = parse_sitemap(sm_page["body"])
             judge_sitemap(out, sm, prod)
+            if sm["kind"] == "index":
+                sm = read_index(out, sm, prod, base, pages, pause)
+                if sm["locs"]:
+                    judge_sitemap(out, sm, prod)
             if sm["kind"] == "urlset":
                 for u in sm["locs"]:
                     if same_origin(u, prod) and urllib.parse.urlsplit(u).path not in ("", "/"):
@@ -480,9 +555,15 @@ def run(base: str, origin: str | None, pages: int, pause: float) -> Findings:
         if pg["status"] != 200:
             out.put("pages", "FAIL", f"{url}: status {pg['status'] or pg['error']}", "list only final 200 URLs in the sitemap")
             continue
+        if pg["final"] != local:
+            out.put("pages", "WARN", f"{url} redirects to {pg['final']}", "list only final 200 URLs in the sitemap")
+        judge_answer(out, "pages", url, pg)
         judge_page(out, "pages", url, pg["body"], home=False)
     for path, level in (("/llms.txt", "NOTE"), ("/.well-known/security.txt", "WARN")):
         f = http_get(base + path, base)
+        if f["status"] == 200 and re.match(r"\s*<(?:!doctype|html)", f["body"], re.I):
+            out.put("files", level, f"{path} answers with a web page, not a text file")
+            continue
         out.put("files", "PASS" if f["status"] == 200 else level, f"{path} status {f['status'] or f['error']}")
     missing = http_get(base + "/this-page-should-not-exist-404-check", base)
     out.put("files", "PASS" if missing["status"] in (404, 410) else "FAIL",

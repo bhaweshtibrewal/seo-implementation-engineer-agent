@@ -72,3 +72,38 @@ def test_build_writes_files_and_key_only_on_request():
         key_files = [f for f in files if len(f) == 36 and f.endswith(".txt")]
         assert len(key_files) == 1
         assert (pathlib.Path(tmp) / key_files[0]).read_text() == key_files[0][:-4]
+
+
+# --- mistakes found on 2027-01-02 ---
+def changed(edit):
+    cfg = copy.deepcopy(CFG)
+    edit(cfg)
+    return " ".join(b.problems_in(cfg))
+
+
+def test_every_way_to_hide_the_whole_site_is_refused():
+    for path in ("/*", "/**", "/$", "/*$", " / "):
+        assert "hides" in changed(lambda c: c["site"]["private_paths"].append(path)), path
+    for path in ("/a*", "/*.pdf$", "/app/"):
+        assert changed(lambda c: c["site"]["private_paths"].append(path)) == "", path
+
+
+def test_an_unknown_word_for_training_is_not_taken_as_allow():
+    for word in ("block", "Disallow", "no", False):
+        assert "crawl.training" in changed(lambda c: c["crawl"].update(training=word)), word
+    for word in ("allow", "disallow"):
+        assert changed(lambda c: c["crawl"].update(training=word)) == "", word
+
+
+def test_a_date_in_another_form_is_refused():
+    for day in ("20260101", "2026-W01-1", "2026-1-1"):
+        assert "lastmod" in changed(lambda c: c["pages"][0].update(lastmod=day)), day
+
+
+def test_a_placeholder_on_its_own_line_is_found():
+    assert "placeholder" in changed(lambda c: c["llms"].update(about="First line.\nTODO write this"))
+
+
+def test_an_unfinished_llms_group_is_named_before_anything_is_written():
+    assert "llms.groups[0]" in changed(lambda c: c["llms"].update(groups=[{"items": []}]))
+    assert "llms.groups[0].items[0]" in changed(lambda c: c["llms"].update(groups=[{"heading": "Docs", "items": [{"label": "Guide"}]}]))

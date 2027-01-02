@@ -191,7 +191,7 @@ def test_cross_origin_redirect_refused_same_origin_followed():
 
 def test_opener_has_no_file_ftp_or_data_handler():
     names = {type(h).__name__ for h in a.build_opener("https://www.example.com").handlers}
-    assert not names & {"FileHandler", "FTPHandler", "CacheFTPHandler", "DataHandler"}
+    assert not names & {kind + "Handler" for kind in ("File", "FTP", "CacheFTP", "Data")}
 
 
 def test_injected_title_is_sanitised_in_report():
@@ -273,3 +273,110 @@ def test_scripts_run_with_no_crew_folder():
             assert r.returncode == 0, (s.name, r.stderr)
         assert not os.path.exists(".crew")
     _in_empty_dir(body)
+
+
+# --- mistakes found on 2027-01-02. No network: the answers are handed in ---
+SITE = "https://www.example.com"
+NS = ' xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
+
+
+def page(body="", status=200, final="", **headers):
+    return {"status": status, "headers": {k.replace("_", "-"): v for k, v in headers.items()}, "body": body, "final": final, "error": "" if status == 200 else f"HTTP {status}",
+            "truncated": False}
+
+
+def audit(answers, pages=8):
+    """Run the whole audit on {path: page}. Every other path is a 404."""
+    home = PAGE.replace(SITE + "/guide", SITE + "/")
+    answers = {"/": page(home), "/robots.txt": page("User-agent: *\nAllow: /\nSitemap: " + SITE + "/sitemap.xml\n"), **answers}
+    real = a.http_get
+
+    def fake(url, allowed, timeout=15.0, cap=0):
+        got = dict(answers.get(url[len(SITE):], page("gone", 404)))
+        got["final"] = got["final"] or url
+        return got
+    a.http_get = fake
+    try:
+        return [(f["level"], f["what"]) for f in a.run(SITE, None, pages, 0)]
+    finally:
+        a.http_get = real
+
+
+def urlset(*paths, more=""):
+    return page(f"<urlset{NS} xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\">" + "".join(f"<url><loc>{SITE}{p}</loc><lastmod>2026-01-0{i}</lastmod>{more}</url>" for i, p in enumerate(paths, 1)) + "</urlset>")
+
+
+def test_pictures_in_a_sitemap_are_not_pages():
+    more = "<image:image><image:loc>https://cdn.example.net/a.jpg</image:loc></image:image>"
+    sm = a.parse_sitemap(urlset("/", "/guide", more=more)["body"])
+    assert sm["locs"] == [SITE + "/", SITE + "/guide"], sm["locs"]
+    assert a.parse_sitemap("<urlset><url><loc>https://a.example/</loc></url></urlset>")["locs"] == ["https://a.example/"]
+
+
+def test_pages_behind_a_sitemap_index_are_read():
+    index = page(f"<sitemapindex{NS}><sitemap><loc>{SITE}/gone.xml</loc></sitemap><sitemap><loc>{SITE}/pages.xml</loc></sitemap><sitemap><loc>https://other.example/s.xml</loc></sitemap></sitemapindex>")
+    got = audit({"/sitemap.xml": index, "/pages.xml": urlset("/guide"), "/guide": page(PAGE.replace("<title>Docs that AI can read</title>", ""))})
+    assert ("FAIL", f"{SITE}/guide: no <title>") in got, got
+    assert any("gone.xml" in w and "404" in w for _, w in got) and any("not on" in w for _, w in got), got
+
+
+def test_a_sitemap_packed_with_gzip_is_read():
+    import gzip
+    assert a.unpack(gzip.compress(b"<urlset/>"), 100) == (b"<urlset/>", False)
+    assert a.unpack(gzip.compress(b"x" * 500), 100) == (b"x" * 100, True)
+    assert a.unpack(b"<urlset/>", 100) == (b"<urlset/>", False) and a.unpack(b"\x1f\x8bbroken", 100)[0] == b"\x1f\x8bbroken"
+
+
+def test_every_way_to_say_noindex_is_found():
+    for tags in ('<meta name="robots" content="none">', '<meta name="robots" content="index,follow"><meta name="robots" content="noindex">', '<meta name="googlebot" content="noindex">'):
+        out = a.Findings()
+        a.judge_page(out, "pages", SITE + "/guide", PAGE.replace("</head>", tags + "</head>"), home=False)
+        assert any(f["level"] == "FAIL" and "noindex" in f["what"] for f in out), tags
+    out = a.Findings()
+    a.judge_page(out, "pages", SITE + "/guide", PAGE.replace("</head>", '<meta name="robots" content="index, max-image-preview:none"></head>'), home=False)
+    assert not any("noindex" in f["what"] for f in out)
+
+
+def test_noindex_in_the_header_of_an_inner_page_is_found():
+    for value in ("noindex", "googlebot: none", "index, noindex"):
+        got = audit({"/sitemap.xml": urlset("/", "/guide"), "/guide": page(PAGE, x_robots_tag=value)})
+        assert ("FAIL", f"{SITE}/guide: X-Robots-Tag header says noindex") in got, (value, got)
+    got = audit({"/sitemap.xml": urlset("/", "/guide"), "/guide": page(PAGE)})
+    assert not any(level == "FAIL" for level, _ in got), got
+
+
+def test_a_sitemap_address_that_redirects_is_named():
+    got = audit({"/sitemap.xml": urlset("/", "/old"), "/old": page(PAGE, final=SITE + "/guide")})
+    assert any(level == "WARN" and "/old redirects to" in w for level, w in got), got
+
+
+def test_robots_with_a_byte_mark_or_a_line_between_two_names():
+    groups = a.parse_robots("﻿User-agent: *\nDisallow: /\n")
+    assert a.robots_allows(groups, "Googlebot", "/")[0] is False
+    groups = a.parse_robots("User-agent: Googlebot\nSitemap: https://www.example.com/s.xml\nUser-agent: Bingbot\nDisallow: /\n")
+    assert a.robots_allows(groups, "Googlebot", "/")[0] is False
+    groups = a.parse_robots("User-agent: Googlebot\nDisallow:\nUser-agent: Bingbot\nDisallow: /\n")
+    assert a.robots_allows(groups, "Googlebot", "/")[0] is True
+
+
+def test_a_sitemap_line_in_a_comment_is_no_sitemap_line():
+    out = a.Findings()
+    a.judge_robots(out, "User-agent: *\nAllow: /\n# Sitemap: https://www.example.com/sitemap.xml\n")
+    assert any("no Sitemap line" in f["what"] for f in out)
+
+
+def test_words_in_other_scripts_are_counted():
+    for text in ("слово " * 200, "शब्द " * 200, "言葉" * 200):
+        assert a.scan_html("<body><p>" + text + "</p></body>").words == 200, text[:5]
+    assert a.scan_html("<body>don't re-use a_b 12 - x/y</body>").words == 6
+
+
+def test_a_web_page_in_place_of_a_text_file_is_no_pass():
+    got = audit({"/sitemap.xml": urlset("/", "/guide"), "/guide": page(PAGE), "/llms.txt": page("<!doctype html><html></html>"), "/.well-known/security.txt": page("Contact: x\n")})
+    assert any(level == "NOTE" and "/llms.txt" in w and "web page" in w for level, w in got), got
+    assert ("PASS", "/.well-known/security.txt status 200") in got
+
+
+def test_a_page_read_in_part_says_so():
+    got = audit({"/sitemap.xml": urlset("/", "/guide"), "/guide": dict(page(PAGE), truncated=True)})
+    assert any(w == f"{SITE}/guide: over {a.PAGE_CAP} bytes" for _, w in got), got

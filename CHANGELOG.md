@@ -2,6 +2,21 @@
 
 All notable changes to SEO Implementation Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.4
+
+- Fixed: with a sitemap index, the usual form on WordPress, `audit_site.py` read no inner page and did not say so. It reads the sitemaps in the index now, also when they are packed with gzip.
+- Fixed: picture addresses in a sitemap were taken for pages, which gave false FAIL lines.
+- Fixed: `noindex` was missed in the `X-Robots-Tag` header of an inner page, in a second robots tag, in a `googlebot` tag and when it was written as `none`.
+- Fixed: a robots.txt that starts with a byte mark read as open when it blocked everybody. A `Sitemap` line between two bot names also split their group.
+- Fixed: a `Sitemap` line inside a comment counted as a real one.
+- Fixed: a sitemap address that redirects is named now. So is a page over 3 MB, of which only the first part is read.
+- Fixed: `/llms.txt` or `security.txt` passed when the site answered with a web page.
+- Fixed: words in scripts other than Latin were counted as zero.
+- Fixed: `build_files.py` took `/*` as a private path, which hides the whole site. It also took `/$`, which hides the homepage.
+- Fixed: any word but `disallow` under `crawl.training`, such as `block`, was read as allow without a word. Only `allow` and `disallow` pass now.
+- Fixed: a date such as `20260101` passed the check and went into the sitemap in a form that is not valid there.
+- Fixed: a placeholder on its own line was not found. An llms group without a heading or a link passed `--validate` and then stopped the build half way.
+
 ## v0.4.3
 
 - The public text no longer names specific AI tools: it says any AI assistant or agent.
