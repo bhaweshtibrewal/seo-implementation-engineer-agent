@@ -1,5 +1,5 @@
 {
-  "description": "SEO Implementation Engineer Agent: a free, open-source AI agent skill for Claude, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot. It makes a website readable by search engines and AI answer engines, then proves it. Apache-2.0.",
+  "description": "SEO Implementation Engineer Agent: a free, open-source AI agent skill for any AI assistant or agent. It makes a website readable by search engines and AI answer engines, then proves it. Apache-2.0.",
   "homepage": "https://bhaweshtibrewal.com/ai-agents/seo-implementation-engineer-agent/",
   "topics": [
     "seo",
@@ -12,16 +12,13 @@
     "indexnow",
     "seo-implementation-engineer",
     "agent-skills",
-    "claude-skills",
-    "claude-code-skill",
     "open-source",
-    "codex-skills",
-    "chatgpt-skills",
-    "gemini-skills",
-    "cursor-skills",
-    "copilot-skills",
     "ai-agent-skills",
-    "xtarvrse"
+    "xtarvrse",
+    "ai-assistant",
+    "agent-skill",
+    "skill-md",
+    "ai-coding-agent"
   ],
   "social_preview": "assets/social-preview.png"
 }
